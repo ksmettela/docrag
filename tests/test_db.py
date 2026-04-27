@@ -40,4 +40,4 @@ def test_fts_trigger_inserts_on_chunk_insert(docrag_home):
         (doc_id, 0, "hello world", 2),
     )
     rows = list(conn.execute("SELECT text FROM chunks_fts"))
-    assert rows == [("hello world",)]
+    assert [r["text"] for r in rows] == ["hello world"]

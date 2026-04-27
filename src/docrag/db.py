@@ -17,6 +17,7 @@ def open_db(cfg: Config) -> sqlite3.Connection:
     """Open or create the SQLite database, load sqlite-vec, and enable FKs."""
     cfg.home.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(cfg.db_path)
+    conn.row_factory = sqlite3.Row
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
