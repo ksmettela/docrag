@@ -42,3 +42,21 @@ def test_parse_markdown_section_content_is_under_its_heading():
     macos = next(s for s in doc.sections if s.heading_path == "Install > macOS")
     assert "Homebrew" in macos.text
     assert "apt" not in macos.text
+
+
+from docrag.parsers.html import parse_html
+
+
+def test_parse_html_extracts_main_content():
+    doc = parse_html(FIXTURES / "sample.html")
+    full = "\n".join(s.text for s in doc.sections)
+    assert "Retrieval helps" in full
+    assert "Hybrid Search" in full or any(
+        s.heading_path and "Hybrid Search" in s.heading_path for s in doc.sections
+    )
+
+
+def test_parse_html_strips_boilerplate():
+    doc = parse_html(FIXTURES / "sample.html")
+    full = "\n".join(s.text for s in doc.sections)
+    assert "Skip me" not in full
