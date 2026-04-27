@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from docrag.parsers.text import parse_text
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -76,3 +78,33 @@ def test_parse_pdf_extracts_page_content():
     doc = parse_pdf(FIXTURES / "sample.pdf")
     assert "apples" in doc.sections[0].text
     assert "bananas" in doc.sections[1].text
+
+
+from docrag.parsers import parse
+
+
+def test_dispatch_by_extension_txt():
+    doc = parse(FIXTURES / "sample.txt")
+    assert "Hello, world." in doc.sections[0].text
+
+
+def test_dispatch_by_extension_md():
+    doc = parse(FIXTURES / "sample.md")
+    assert doc.title == "Setup Guide"
+
+
+def test_dispatch_by_extension_html():
+    doc = parse(FIXTURES / "sample.html")
+    assert any("Retrieval" in s.text for s in doc.sections)
+
+
+def test_dispatch_by_extension_pdf():
+    doc = parse(FIXTURES / "sample.pdf")
+    assert doc.sections[0].page == 1
+
+
+def test_dispatch_unknown_raises(tmp_path):
+    p = tmp_path / "x.unknown"
+    p.write_text("nope")
+    with pytest.raises(ValueError, match="Unsupported"):
+        parse(p)
