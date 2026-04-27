@@ -36,3 +36,11 @@ def test_add_glob(docrag_home):
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["add", str(FIXTURES / "sample.md"), str(FIXTURES / "sample.txt")])
     assert result.exit_code == 0
+
+
+@pytest.mark.integration
+def test_ask_with_no_documents(docrag_home):
+    runner.invoke(app, ["init"])
+    result = runner.invoke(app, ["ask", "anything"])
+    assert result.exit_code != 0
+    assert "rag add" in result.stdout

@@ -8,6 +8,8 @@ import typer
 
 from docrag.config import Config
 from docrag.db import init_schema, open_db
+from docrag.generation.citations import resolve_citations
+from docrag.generation.client import generate_answer
 from docrag.ingest import ingest_file
 from docrag.retrieval import hybrid_search
 
@@ -63,6 +65,33 @@ def search(question: str, top_k: int = 5) -> None:
         typer.echo(f"\n[{i}] {h['source']}{page}{head}")
         snippet = h["text"][:240].replace("\n", " ")
         typer.echo(f"    {snippet}{'…' if len(h['text']) > 240 else ''}")
+
+
+@app.command()
+def ask(question: str, top_k: int = 5) -> None:
+    """Retrieve context and ask Claude — full RAG pipeline."""
+    cfg = Config.load()
+    conn = open_db(cfg)
+    init_schema(conn, embedding_dim=cfg.embedding_dim)
+
+    hits = hybrid_search(question, conn, cfg, top_k=top_k)
+    if not hits:
+        typer.echo("No relevant documents found. Have you run `rag add`?")
+        raise typer.Exit(code=1)
+
+    answer_chunks: list[str] = []
+    for token in generate_answer(question, hits, cfg):
+        typer.echo(token, nl=False)
+        answer_chunks.append(token)
+    typer.echo()  # final newline
+
+    answer = "".join(answer_chunks)
+    citations = resolve_citations(answer, hits)
+    if citations:
+        typer.echo("\nSources:")
+        for c in citations:
+            page = f" p.{c['page']}" if c.get("page") else ""
+            typer.echo(f"  [{c['marker']}] {c['source']}{page}")
 
 
 if __name__ == "__main__":
