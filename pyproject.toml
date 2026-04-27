@@ -40,4 +40,7 @@ packages = ["src/docrag"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["smoke: end-to-end test requiring Anthropic API key"]
+markers = [
+    "smoke: end-to-end test requiring Anthropic API key",
+    "integration: requires Ollama running",
+]
