@@ -34,3 +34,34 @@ def test_resolve_citations_ignores_out_of_range():
     answer = "Bad ref [9]."
     hits = [{"chunk_id": 1, "source": "/x.md", "page": None, "text": "x"}]
     assert resolve_citations(answer, hits) == []
+
+
+import os
+import pytest
+
+from docrag.config import Config
+from docrag.generation.client import generate_answer
+
+
+@pytest.mark.smoke
+def test_generate_answer_streams_text(docrag_home, monkeypatch):
+    api_key = os.environ.get("REAL_ANTHROPIC_API_KEY")
+    if not api_key:
+        pytest.skip("REAL_ANTHROPIC_API_KEY not set")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", api_key)
+    cfg = Config.load()
+
+    hits = [
+        {
+            "chunk_id": 1,
+            "source": "/test.md",
+            "page": None,
+            "heading_path": None,
+            "text": "The capital of France is Paris.",
+        }
+    ]
+    chunks: list[str] = []
+    for token in generate_answer("What is the capital of France?", hits, cfg):
+        chunks.append(token)
+    full = "".join(chunks)
+    assert "Paris" in full
