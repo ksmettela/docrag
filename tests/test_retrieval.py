@@ -4,6 +4,7 @@ import pytest
 from docrag.config import Config
 from docrag.db import init_schema, open_db
 from docrag.ingest import ingest_file
+from docrag.retrieval.fts import fts_search
 from docrag.retrieval.vector import vector_search
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -33,3 +34,17 @@ def test_vector_search_apples_ranks_pdf_page1_high(seeded_conn):
     hits = vector_search("apples", conn, cfg, top_k=3)
     top_text = hits[0]["text"]
     assert "apples" in top_text.lower()
+
+
+@pytest.mark.integration
+def test_fts_search_finds_keyword_match(seeded_conn):
+    conn, _ = seeded_conn
+    hits = fts_search("Homebrew", conn, top_k=5)
+    assert any("Homebrew" in h["text"] for h in hits)
+
+
+@pytest.mark.integration
+def test_fts_search_returns_score(seeded_conn):
+    conn, _ = seeded_conn
+    hits = fts_search("apples", conn, top_k=5)
+    assert all("chunk_id" in h and "score" in h for h in hits)
