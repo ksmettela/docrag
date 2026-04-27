@@ -1,8 +1,13 @@
+from pathlib import Path
+
+import pytest
 from typer.testing import CliRunner
 
 from docrag.cli import app
 
 runner = CliRunner()
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_init_creates_db(docrag_home):
@@ -15,4 +20,19 @@ def test_init_creates_db(docrag_home):
 def test_init_idempotent(docrag_home):
     runner.invoke(app, ["init"])
     result = runner.invoke(app, ["init"])
+    assert result.exit_code == 0
+
+
+@pytest.mark.integration
+def test_add_text_file(docrag_home):
+    runner.invoke(app, ["init"])
+    result = runner.invoke(app, ["add", str(FIXTURES / "sample.txt")])
+    assert result.exit_code == 0
+    assert "sample.txt" in result.stdout
+
+
+@pytest.mark.integration
+def test_add_glob(docrag_home):
+    runner.invoke(app, ["init"])
+    result = runner.invoke(app, ["add", str(FIXTURES / "sample.md"), str(FIXTURES / "sample.txt")])
     assert result.exit_code == 0
