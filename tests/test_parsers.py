@@ -60,3 +60,19 @@ def test_parse_html_strips_boilerplate():
     doc = parse_html(FIXTURES / "sample.html")
     full = "\n".join(s.text for s in doc.sections)
     assert "Skip me" not in full
+
+
+from docrag.parsers.pdf import parse_pdf
+
+
+def test_parse_pdf_returns_one_section_per_page():
+    doc = parse_pdf(FIXTURES / "sample.pdf")
+    assert len(doc.sections) == 2
+    assert doc.sections[0].page == 1
+    assert doc.sections[1].page == 2
+
+
+def test_parse_pdf_extracts_page_content():
+    doc = parse_pdf(FIXTURES / "sample.pdf")
+    assert "apples" in doc.sections[0].text
+    assert "bananas" in doc.sections[1].text
