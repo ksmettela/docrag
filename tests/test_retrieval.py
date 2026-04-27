@@ -60,3 +60,48 @@ def test_hybrid_search_returns_top_k(seeded_conn):
     assert 1 <= len(hits) <= 5
     # Result must include text content for the LLM
     assert all("text" in h and "source" in h for h in hits)
+
+
+@pytest.mark.integration
+def test_hybrid_search_candidate_k_widens_pool(seeded_conn, monkeypatch):
+    """`candidate_k` must control the per-retriever fan-out separately
+    from `top_k`. Spy on the calls into vector_search/fts_search to confirm
+    both receive `candidate_k`, not `top_k`."""
+    conn, cfg = seeded_conn
+    seen: list[tuple[str, int]] = []
+
+    from docrag.retrieval import vector as vec_mod
+    from docrag.retrieval import fts as fts_mod
+    import docrag.retrieval as retrieval_pkg
+
+    real_vec = vec_mod.vector_search
+    real_fts = fts_mod.fts_search
+
+    def spy_vec(q, c, cf, *, top_k):
+        seen.append(("vec", top_k))
+        return real_vec(q, c, cf, top_k=top_k)
+
+    def spy_fts(q, c, *, top_k):
+        seen.append(("fts", top_k))
+        return real_fts(q, c, top_k=top_k)
+
+    monkeypatch.setattr(retrieval_pkg, "vector_search", spy_vec)
+    monkeypatch.setattr(retrieval_pkg, "fts_search", spy_fts)
+
+    hits = hybrid_search("apples", conn, cfg, top_k=2, candidate_k=15)
+    assert len(hits) <= 2
+    assert ("vec", 15) in seen
+    assert ("fts", 15) in seen
+
+
+def test_hybrid_search_candidate_k_floor_documented():
+    """The floor logic (`candidate_k < top_k → candidate_k = top_k`) is
+    intentional documentation that fusion can't return more than it sees.
+    Pinned via source-inspection so a future refactor doesn't silently
+    drop it."""
+    import inspect
+    from docrag.retrieval import hybrid_search as _hs
+
+    src = inspect.getsource(_hs)
+    assert "candidate_k < top_k" in src
+    assert "candidate_k = top_k" in src

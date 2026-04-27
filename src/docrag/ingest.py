@@ -95,12 +95,14 @@ def ingest_file(
             doc_id = conn.execute(
                 "SELECT id FROM documents WHERE source = ?", (abs_str,)
             ).fetchone()[0]
-            # Cascade delete chunks (also cleans FTS via trigger)
-            conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc_id,))
+            # Order matters: vec_chunks delete reads chunks via subquery, so
+            # it must run BEFORE the chunks delete. The chunks delete then
+            # fires the FTS sync trigger.
             conn.execute(
                 "DELETE FROM vec_chunks WHERE rowid IN (SELECT id FROM chunks WHERE document_id = ?)",
                 (doc_id,),
             )
+            conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc_id,))
             conn.execute(
                 "UPDATE documents SET content_hash = ?, mtime = ?, title = ?, ingested_at = ? WHERE id = ?",
                 (digest, mtime, parsed.title, now, doc_id),
