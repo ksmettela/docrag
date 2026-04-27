@@ -94,5 +94,49 @@ def ask(question: str, top_k: int = 5) -> None:
             typer.echo(f"  [{c['marker']}] {c['source']}{page}")
 
 
+@app.command(name="list")
+def list_docs() -> None:
+    """List ingested documents."""
+    cfg = Config.load()
+    conn = open_db(cfg)
+    init_schema(conn, embedding_dim=cfg.embedding_dim)
+    rows = list(
+        conn.execute(
+            "SELECT source, source_type, ingested_at, "
+            "(SELECT COUNT(*) FROM chunks c WHERE c.document_id = documents.id) AS chunks "
+            "FROM documents ORDER BY ingested_at DESC"
+        )
+    )
+    if not rows:
+        typer.echo("(no documents)")
+        return
+    for r in rows:
+        typer.echo(f"{r['source']}  ({r['source_type']}, {r['chunks']} chunks)")
+
+
+@app.command()
+def remove(source: str) -> None:
+    """Remove a document and all its chunks. Pass an absolute path or URL."""
+    cfg = Config.load()
+    conn = open_db(cfg)
+    init_schema(conn, embedding_dim=cfg.embedding_dim)
+    abs_source = str(Path(source).resolve()) if Path(source).exists() else source
+    row = conn.execute(
+        "SELECT id FROM documents WHERE source = ?", (abs_source,)
+    ).fetchone()
+    if row is None:
+        typer.echo(f"not found: {abs_source}", err=True)
+        raise typer.Exit(code=1)
+    doc_id = row[0]
+    with conn:  # transaction
+        conn.execute(
+            "DELETE FROM vec_chunks WHERE rowid IN (SELECT id FROM chunks WHERE document_id = ?)",
+            (doc_id,),
+        )
+        conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc_id,))
+        conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+    typer.echo(f"removed {abs_source}")
+
+
 if __name__ == "__main__":
     app()

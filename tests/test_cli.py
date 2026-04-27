@@ -44,3 +44,22 @@ def test_ask_with_no_documents(docrag_home):
     result = runner.invoke(app, ["ask", "anything"])
     assert result.exit_code != 0
     assert "rag add" in result.stdout
+
+
+@pytest.mark.integration
+def test_list_shows_added_documents(docrag_home):
+    runner.invoke(app, ["init"])
+    runner.invoke(app, ["add", str(FIXTURES / "sample.txt")])
+    result = runner.invoke(app, ["list"])
+    assert result.exit_code == 0
+    assert "sample.txt" in result.stdout
+
+
+@pytest.mark.integration
+def test_remove_purges_document(docrag_home):
+    runner.invoke(app, ["init"])
+    runner.invoke(app, ["add", str(FIXTURES / "sample.txt")])
+    result = runner.invoke(app, ["remove", str(FIXTURES / "sample.txt")])
+    assert result.exit_code == 0
+    listed = runner.invoke(app, ["list"])
+    assert "sample.txt" not in listed.stdout
