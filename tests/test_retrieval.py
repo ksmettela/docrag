@@ -48,3 +48,15 @@ def test_fts_search_returns_score(seeded_conn):
     conn, _ = seeded_conn
     hits = fts_search("apples", conn, top_k=5)
     assert all("chunk_id" in h and "score" in h for h in hits)
+
+
+from docrag.retrieval import hybrid_search
+
+
+@pytest.mark.integration
+def test_hybrid_search_returns_top_k(seeded_conn):
+    conn, cfg = seeded_conn
+    hits = hybrid_search("apples", conn, cfg, top_k=5)
+    assert 1 <= len(hits) <= 5
+    # Result must include text content for the LLM
+    assert all("text" in h and "source" in h for h in hits)
