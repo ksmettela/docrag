@@ -13,3 +13,32 @@ def test_parse_text_returns_single_section():
     assert "three paragraphs" in doc.sections[0].text
     assert doc.sections[0].page is None
     assert doc.sections[0].heading_path is None
+
+
+from docrag.parsers.markdown import parse_markdown
+
+
+def test_parse_markdown_extracts_title():
+    doc = parse_markdown(FIXTURES / "sample.md")
+    assert doc.title == "Setup Guide"
+
+
+def test_parse_markdown_creates_sections_per_h2():
+    doc = parse_markdown(FIXTURES / "sample.md")
+    headings = [s.heading_path for s in doc.sections if s.heading_path]
+    assert "Install" in headings
+    assert "Configure" in headings
+
+
+def test_parse_markdown_tracks_nested_heading_path():
+    doc = parse_markdown(FIXTURES / "sample.md")
+    paths = [s.heading_path for s in doc.sections]
+    assert "Install > macOS" in paths
+    assert "Install > Linux" in paths
+
+
+def test_parse_markdown_section_content_is_under_its_heading():
+    doc = parse_markdown(FIXTURES / "sample.md")
+    macos = next(s for s in doc.sections if s.heading_path == "Install > macOS")
+    assert "Homebrew" in macos.text
+    assert "apt" not in macos.text
